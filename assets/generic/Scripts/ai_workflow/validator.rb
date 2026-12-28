@@ -3,6 +3,7 @@
 require "fileutils"
 require "open3"
 require "shellwords"
+require_relative "knowledge_feedback"
 
 module AIWorkflow
   class Validator
@@ -21,15 +22,17 @@ module AIWorkflow
       @command_runner = command_runner || method(:run_command)
     end
 
+    # 先执行原有检查，再附加知识提示；提示不会改变验证退出码。
     def run
       paths = @change_set.paths
       validate_route(paths)
-      scan_added_lines
+      hit_paths = scan_added_lines
       validate_generated_files(paths)
       validate_openspec_change
       validate_harness
       validate_reviewers
       validate_project_commands
+      KnowledgeFeedback.new(@configuration.root, @reporter).run(paths, hit_paths)
       @reporter.summary
       @reporter.exit_code
     rescue GitError => e
@@ -48,6 +51,7 @@ module AIWorkflow
       @reporter.add(status, "route", status == "PASS" ? detail : "#{detail}; upgrade the route")
     end
 
+    # 返回各项扫描实际命中的路径，避免复盘绑定无关改动或保存源码。
     def scan_added_lines
       lines = @change_set.added_lines
       conflict = lines.select { |_path, line| CONFLICT_PATTERN.match?(line) }
@@ -56,9 +60,9 @@ module AIWorkflow
           DEBUG_PATTERN.match?(line) && !allowlisted?("debug-code.txt", line)
       end
       secrets = lines.select { |_path, line| SECRET_PATTERN.match?(line) && !allowlisted?("secret-scan.txt", line) }
-      report_hits("conflict-markers", conflict)
-      report_hits("debug-code", debug)
-      report_hits("secret-scan", secrets)
+      groups = { "conflict-markers" => conflict, "debug-code" => debug, "secret-scan" => secrets }
+      groups.each { |name, hits| report_hits(name, hits) }
+      groups.transform_values { |hits| hits.map(&:first).uniq }
     end
 
     def workflow_source?(path)

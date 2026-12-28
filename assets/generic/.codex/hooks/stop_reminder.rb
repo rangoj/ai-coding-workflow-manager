@@ -8,7 +8,10 @@ message = <<~TEXT
   Before declaring the task complete, confirm the selected route, run the final
   Validation Harness and ./Scripts/ai-workflow validate, complete required
   read-only reviewers, verify the OpenSpec change for Spec work, and report
-  PASS/FAIL/UNVERIFIED evidence, environment, and residual risk. This Hook is
+  PASS/FAIL/UNVERIFIED evidence, environment, and residual risk. For recurring
+  friction, escaped defects or stable facts, review ./Scripts/ai-workflow knowledge
+  list and use knowledge add for new lessons. Use knowledge verify only after
+  checking evidence against the current project. This Hook is
   only a reminder and ran no checks.
 TEXT
 

@@ -12,3 +12,4 @@
 - Environment:
 - Unverified items:
 - Residual risk:
+- Knowledge IDs reused, proposed, rechecked or retired (if any)

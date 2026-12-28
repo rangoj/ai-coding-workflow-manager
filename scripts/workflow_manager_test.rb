@@ -26,6 +26,130 @@ class WorkflowManagerTest < Minitest::Test
     [AIWorkflowManager::CLI.new(skill_root: @skill_root, output: output, error: error), output, error]
   end
 
+  # 知识只归项目用户所有，即使内容变化或卸载工作流也保留并继续排除。
+  def test_knowledge_remains_local_and_unmanaged_across_upgrades_and_uninstall
+    with_repository do |root|
+      notes = File.join(root, ".ai-workflow/knowledge")
+      FileUtils.mkdir_p(notes)
+      File.write(File.join(notes, "note.md"), "original")
+      manager, output, error = cli
+      assert_equal 0, manager.run(["install", "--target", root]), error.string
+      File.write(File.join(notes, "note.md"), "edited")
+      File.write(File.join(notes, ".state.json"), "{}")
+      assert_equal 0, manager.run(["update", "--target", root]), error.string
+      assert_equal 0, manager.run(["audit", "--target", root]), error.string
+      refute_includes File.read(File.join(root, AIWorkflowManager::MANIFEST)), ".ai-workflow/knowledge/"
+      assert_equal 0, manager.run(["uninstall", "--target", root, "--apply"]), error.string
+      assert_includes output.string, "preserve local knowledge"
+      assert_equal "edited", File.read(File.join(notes, "note.md"))
+      assert_equal "{}", File.read(File.join(notes, ".state.json"))
+      assert system("git", "-C", root, "check-ignore", "-q", ".ai-workflow/knowledge/note.md")
+    end
+  end
+
+  # 预检也查 Git 索引，工作树里已消失的跟踪知识不能被覆盖。
+  def test_install_rejects_tracked_knowledge_before_writing
+    with_repository do |root|
+      relative = ".ai-workflow/knowledge/fact.md"
+      path = File.join(root, relative)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, "shared")
+      assert system("git", "-C", root, "add", "-f", relative)
+      File.delete(path)
+      manager, _output, error = cli
+      assert_equal 2, manager.run(["install", "--target", root])
+      assert_includes error.string, relative
+      refute File.exist?(File.join(root, "WORKFLOW.md"))
+      assert_equal "shared", Open3.capture3("git", "-C", root, "show", ":#{relative}").first
+    end
+  end
+
+  # 更新及审计都应拒绝被强制加入索引的运行时知识。
+  def test_update_and_audit_reject_tracked_knowledge
+    with_repository do |root|
+      manager, _output, error = cli
+      assert_equal 0, manager.run(["install", "--target", root]), error.string
+      relative = ".ai-workflow/knowledge/.state.json"
+      path = File.join(root, relative)
+      FileUtils.mkdir_p(File.dirname(path))
+      File.write(path, "{}")
+      assert system("git", "-C", root, "add", "-f", relative)
+      assert_equal 1, manager.run(["audit", "--target", root])
+      assert_includes error.string, relative
+      File.delete(File.join(root, "WORKFLOW.md"))
+      assert_equal 2, manager.run(["update", "--target", root])
+      refute File.exist?(File.join(root, "WORKFLOW.md"))
+      assert_equal "{}", File.read(path)
+    end
+  end
+
+  # 知识目录或下级条目均不得链接到其他项目。
+  def test_knowledge_tree_symlinks_are_rejected_before_changes
+    with_repository do |root|
+      manager, _output, error = cli
+      notes = File.join(root, ".ai-workflow/knowledge")
+      FileUtils.mkdir_p(File.dirname(notes))
+      File.symlink(root, notes)
+      assert_equal 2, manager.run(["install", "--target", root])
+      assert_includes error.string, ".ai-workflow/knowledge"
+      refute File.exist?(File.join(root, "WORKFLOW.md"))
+      File.unlink(notes)
+      assert_equal 0, manager.run(["install", "--target", root]), error.string
+      FileUtils.mkdir_p(File.join(notes, "nested"))
+      File.symlink(root, File.join(notes, "nested/redirect"))
+      assert_equal 1, manager.run(["audit", "--target", root])
+      assert_includes error.string, ".ai-workflow/knowledge/nested/redirect"
+      File.delete(File.join(root, "WORKFLOW.md"))
+      assert_equal 2, manager.run(["update", "--target", root])
+      refute File.exist?(File.join(root, "WORKFLOW.md"))
+    end
+  end
+
+  # 项目忽略规则可覆盖 Git 私有排除块，即使尚无知识文件也要检查。
+  def test_audit_rejects_unignored_future_knowledge
+    with_repository do |root|
+      manager, _output, error = cli
+      assert_equal 0, manager.run(["install", "--target", root]), error.string
+      File.write(File.join(root, ".gitignore"), <<~RULES)
+        !/.ai-workflow/
+        /.ai-workflow/*
+        !/.ai-workflow/knowledge/
+        /.ai-workflow/knowledge/*
+        !/.ai-workflow/knowledge/.history.json
+      RULES
+      assert_equal 1, manager.run(["audit", "--target", root])
+      assert_includes error.string, ".ai-workflow/knowledge/.history.json"
+    end
+  end
+
+  # 本地模板被误用为运行目录时，私有知识不得进入其他项目或插件压缩包。
+  def test_knowledge_in_template_is_never_distributed
+    Dir.mktmpdir("workflow-template") do |source|
+      %w[assets scripts agents references packaging LICENSE README.md SKILL.md].each do |relative|
+        path = File.join(@skill_root, relative)
+        FileUtils.cp_r(path, source) if File.exist?(path)
+      end
+      relative = ".ai-workflow/knowledge/secret.md"
+      note = File.join(source, "assets/generic", relative)
+      FileUtils.mkdir_p(File.dirname(note))
+      File.write(note, "local-only")
+      with_repository do |root|
+        manager = AIWorkflowManager::CLI.new(skill_root: source, output: StringIO.new, error: StringIO.new)
+        assert_equal 0, manager.run(["install", "--target", root])
+        refute File.exist?(File.join(root, relative))
+        refute_includes File.read(File.join(root, AIWorkflowManager::MANIFEST)), relative
+      end
+      if File.file?(File.join(source, "scripts/build_plugin.py")) && system("python3", "--version", out: File::NULL)
+        out, err, status = Open3.capture3("python3", "scripts/build_plugin.py", "--output", "release", chdir: source)
+        assert status.success?, err
+        archive = JSON.parse(out).fetch("archive")
+        names, err, status = Open3.capture3("python3", "-m", "zipfile", "-l", archive)
+        assert status.success?, err
+        refute_includes names, relative
+      end
+    end
+  end
+
   # 本机安装、审计、验证和卸载保持一致的文件所有权边界。
   def test_install_audit_and_uninstall_lifecycle
     with_repository do |root|
@@ -38,8 +162,14 @@ class WorkflowManagerTest < Minitest::Test
       assert_equal ["AGENTS.md"], config.dig("doctor", "required_paths")
       assert system("git", "-C", root, "check-ignore", "-q", "--no-index", "WORKFLOW.md")
 
-      doctor_out, _doctor_err, doctor_status = Open3.capture3(File.join(root, "Scripts/ai-workflow"), "doctor", chdir: root)
-      assert_equal 4, doctor_status.exitstatus
+      # 使用系统工具路径，稳定复现尚未安装用户级 OpenSpec CLI 的首次安装。
+      doctor_out, _doctor_err, doctor_status = Dir.mktmpdir("workflow-tools") do |bin|
+        File.symlink(RbConfig.ruby, File.join(bin, "ruby"))
+        %w[git uname].each { |name| File.symlink(Open3.capture3("which", name).first.strip, File.join(bin, name)) }
+        Open3.capture3({ "PATH" => bin }, File.join(root, "Scripts/ai-workflow"), "doctor", chdir: root)
+      end
+      assert_equal 4, doctor_status.exitstatus, doctor_out
+      assert_includes doctor_out, "Required command missing: openspec"
       assert_includes doctor_out, "No project validation command configured"
       assert_includes doctor_out, "openspec"
       assert_includes doctor_out, "superpowers"

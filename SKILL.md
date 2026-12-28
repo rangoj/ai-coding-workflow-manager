@@ -99,6 +99,17 @@ Do not declare adaptation complete while validation commands, OpenSpec, or
 Superpowers remain unknown. Core file installation may be complete, but label
 the full workflow `UNVERIFIED` and name each missing prerequisite.
 
+## Project knowledge
+
+Read [knowledge.md](references/knowledge.md) when adapting or diagnosing knowledge.
+Keep the runtime directory `.ai-workflow/knowledge/` private to the project.
+Do not seed it with example entries, copy another project’s knowledge, or
+include records in the install manifest. Updates and uninstall preserve it.
+After installation or update, inspect the knowledge and Hook diagnostics from
+`doctor` and run `./Scripts/ai-workflow knowledge check`. Report invalid or stale
+entries separately. Preserve user records and require fresh evidence to verify
+a lesson. A Hook registration check does not establish user approval or live recall.
+
 ## Route Integration
 
 - Quick: no OpenSpec change. Use only lightweight applicable methods.

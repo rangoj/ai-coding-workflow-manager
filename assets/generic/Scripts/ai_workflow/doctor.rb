@@ -5,17 +5,22 @@ require "open3"
 require "rubygems/version"
 require "shellwords"
 require "yaml"
+require_relative "knowledge"
 
 module AIWorkflow
   class Doctor
     WORKFLOW_FILES = %w[
       AGENTS.md WORKFLOW.md .ai-workflow/config.yml .ai-workflow/generated-files.yml
       .codex/config.toml .codex/hooks.json .codex/hooks/session_start.rb
+      .codex/hooks/knowledge_context.rb
       .codex/hooks/protect_generated_files.rb .codex/hooks/stop_reminder.rb
       .codex/agents/reviewer.toml .codex/agents/test-reviewer.toml
       Scripts/ai-workflow Scripts/ai_workflow/runner.rb
       Scripts/ai_workflow/configuration.rb Scripts/ai_workflow/change_set.rb
       Scripts/ai_workflow/reporter.rb Scripts/ai_workflow/doctor.rb
+      Scripts/ai_workflow/knowledge.rb Scripts/ai_workflow/knowledge_store.rb
+      Scripts/ai_workflow/knowledge_search.rb Scripts/ai_workflow/knowledge_command.rb
+      Scripts/ai_workflow/knowledge_feedback.rb
       Scripts/ai_workflow/validator.rb Scripts/ai_workflow_test.rb
     ].freeze
 
@@ -27,6 +32,7 @@ module AIWorkflow
       @skill_finder = skill_finder || method(:find_skill)
     end
 
+    # 汇总环境、集成、知识新鲜度和本机 Hook 诊断。
     def run
       check_paths
       check_commands
@@ -34,6 +40,7 @@ module AIWorkflow
       check_integrations
       check_hook_runtime
       check_hooks_json
+      check_knowledge
       @reporter.add("WARN", "hook-trust", "Trust the repository, start a new Codex task, then review project Hooks with /hooks")
       @reporter.summary
       @reporter.exit_code
@@ -192,8 +199,32 @@ module AIWorkflow
       end
     end
 
+    # 知识库诊断仅提示维护需求，不覆盖项目的环境或测试结果。
+    def check_knowledge
+      knowledge = Knowledge.new(root)
+      entries = knowledge.records
+      stale = entries.count { |item| item["status"] == "stale" }
+      proposed = entries.count { |item| item["status"] == "proposed" }
+      issues = knowledge.issues.size
+      status = stale.zero? && issues.zero? ? "PASS" : "WARN"
+      @reporter.add(status, "knowledge", "entries=#{entries.size} proposed=#{proposed} stale=#{stale} invalid=#{issues}")
+    rescue Knowledge::Error, SystemCallError
+      @reporter.add("WARN", "knowledge", "Local knowledge unavailable. Check Git isolation and knowledge check")
+    end
+
+    # 兼容保留旧版自定义配置的项目，提示尚未启用自动召回的情况。
     def check_hooks_json
-      JSON.parse(File.read(File.join(root, ".codex/hooks.json")))
+      hooks = JSON.parse(File.read(File.join(root, ".codex/hooks.json")))
+      groups = hooks["hooks"]["UserPromptSubmit"] if hooks.is_a?(Hash) && hooks["hooks"].is_a?(Hash)
+      registered = groups.is_a?(Array) && groups.any? do |group|
+        next false unless group.is_a?(Hash) && group["hooks"].is_a?(Array)
+        group["hooks"].any? do |hook|
+          hook.is_a?(Hash) && hook["type"] == "command" && hook["command"].to_s.include?("knowledge_context.rb")
+        end
+      end
+      unless registered
+        @reporter.add("WARN", "knowledge-hook", "Missing UserPromptSubmit knowledge hook")
+      end
       @reporter.add("PASS", "hooks-json", "Valid JSON")
     rescue JSON::ParserError, Errno::ENOENT => e
       @reporter.add("FAIL", "hooks-json", e.message)

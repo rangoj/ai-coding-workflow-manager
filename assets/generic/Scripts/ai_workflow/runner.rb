@@ -5,6 +5,7 @@ require "optparse"
 require_relative "change_set"
 require_relative "configuration"
 require_relative "doctor"
+require_relative "knowledge_command"
 require_relative "reporter"
 require_relative "validator"
 
@@ -15,6 +16,7 @@ module AIWorkflow
         ./Scripts/ai-workflow doctor
         ./Scripts/ai-workflow validate --route quick|standard|spec [options]
 
+      #{KnowledgeCommand::HELP}
       Validate options:
         --route ROUTE             Required route
         --harness-evidence TEXT   Focused validation result that actually ran
@@ -33,13 +35,15 @@ module AIWorkflow
       @error = error
     end
 
+    # 允许独立诊断知识库，业务配置不完整时仍可查阅个人记录。
     def run(arguments)
       arguments = arguments.dup
       command = arguments.shift
       return show_help(0) if %w[-h --help help].include?(command)
-      return invalid("Expected doctor or validate") unless %w[doctor validate].include?(command)
+      return invalid("Expected doctor, validate or knowledge") unless %w[doctor validate knowledge].include?(command)
 
       root = @root || git_root
+      return KnowledgeCommand.new(root, @output).run(arguments) if command == "knowledge"
       configuration = Configuration.new(root)
       reporter = Reporter.new(output: @output)
       if command == "doctor"
@@ -50,7 +54,7 @@ module AIWorkflow
         return 0 if options == :help
         Validator.new(configuration, reporter, change_set: ChangeSet.new(root), options: options).run
       end
-    rescue ConfigurationError, OptionParser::ParseError => e
+    rescue ConfigurationError, Knowledge::Error, OptionParser::ParseError => e
       invalid(e.message)
     rescue GitError => e
       invalid("Git error: #{e.message}")

@@ -11,6 +11,14 @@ import zipfile
 from pathlib import Path
 
 
+def ignore_local_data(directory, names):
+    """排除机器缓存与运行时知识，防止用户的项目经验随模板发布。"""
+    excluded = shutil.ignore_patterns(".DS_Store", "__pycache__")(directory, names)
+    if Path(directory).name == ".ai-workflow":
+        excluded.add("knowledge")
+    return excluded
+
+
 def build_plugin(output_dir):
     """复制发布所需文件、检查清单路径，并生成插件 ZIP 与 SHA-256 校验文件。"""
     root = Path(__file__).resolve().parent.parent
@@ -34,14 +42,18 @@ def build_plugin(output_dir):
         skill = package / "skills" / name
         skill.mkdir(parents=True)
         for directory in ("agents", "references", "assets"):
-            shutil.copytree(root / directory, skill / directory, ignore=shutil.ignore_patterns(".DS_Store", "__pycache__"))
+            shutil.copytree(root / directory, skill / directory, ignore=ignore_local_data)
         (skill / "scripts").mkdir()
         for filename in ("workflow_manager.rb", "workflow_manager_test.rb"):
             shutil.copy2(root / "scripts" / filename, skill / "scripts" / filename)
         for filename in ("SKILL.md", "LICENSE"):
             shutil.copy2(root / filename, skill / filename)
-        for filename in ("LICENSE", "README.md"):
-            shutil.copy2(root / filename, package / filename)
+        shutil.copy2(root / "LICENSE", package / "LICENSE")
+        # 压缩包的 README 位于顶层，技能和知识库说明位于 skills/<name>/ 下。
+        readme = (root / "README.md").read_text()
+        for link in ("SKILL.md", "references/knowledge.md"):
+            readme = readme.replace(f"]({link})", f"](skills/{name}/{link})")
+        (package / "README.md").write_text(readme)
         (package / "assets").mkdir()
         shutil.copy2(root / "packaging/icon.svg", package / "assets/icon.svg")
         (package / "plugin.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")

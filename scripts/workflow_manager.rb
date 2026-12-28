@@ -10,10 +10,12 @@ require "pathname"
 require "yaml"
 
 module AIWorkflowManager
-  # 4.x 默认采用本机安装，移除将工作流随业务仓库共享的模式。
-  VERSION = "4.0.0"
+  # 4.1 增加本机知识库，用户知识与可升级的工作流模板分开管理。
+  VERSION = "4.1.0"
   MANIFEST = ".ai-workflow/install-manifest.yml"
   CONFIG = ".ai-workflow/config.yml"
+  # 此目录属于用户，不能出现在安装清单或可卸载文件列表。
+  KNOWLEDGE = ".ai-workflow/knowledge"
   AGENTS = "AGENTS.md"
   RETIRED_MANAGED_PATHS = [].freeze
   # 对尚未生成的 OpenSpec 输出预检忽略覆盖。
@@ -110,10 +112,12 @@ module AIWorkflowManager
       File.join(@skill_root, "assets", "generic")
     end
 
+    # 即使模板目录被用来调试，也不能把其中的个人知识复制给其他项目。
     def asset_paths
-      Dir.glob(File.join(asset_root, "**", "*"), File::FNM_DOTMATCH).select do |path|
-        File.file?(path) && !%w[. ..].include?(File.basename(path))
-      end.map { |path| path.delete_prefix("#{asset_root}/") }.sort
+      paths = Dir.glob(File.join(asset_root, "**", "*"), File::FNM_DOTMATCH)
+      paths.map { |path| path.delete_prefix("#{asset_root}/") }.reject do |relative|
+        relative == KNOWLEDGE || relative.start_with?("#{KNOWLEDGE}/")
+      end.select { |relative| File.file?(File.join(asset_root, relative)) }.sort
     end
 
     def desired_content(relative, root)
@@ -147,6 +151,7 @@ module AIWorkflowManager
       end
 
       ensure_no_symlink_components!(root, install_paths + [MANIFEST])
+      ensure_knowledge_safe!(root)
 
       tracked = git_nul(root, "ls-files", "-z", "--", *(install_paths + [MANIFEST] + integration_files(root)))
       unless tracked.empty?
@@ -200,6 +205,7 @@ module AIWorkflowManager
           (tracked_agents || !old.key?(relative) || managed_agents_adapted?(root, old))
       end
       ensure_no_symlink_components!(root, write_candidates)
+      ensure_knowledge_safe!(root)
       migrated_config = migrated_config_content(root)
       tracked = git_nul(root, "ls-files", "-z", "--", *(old.keys + asset_paths + [MANIFEST] + integration_files(root))) - [AGENTS]
       unless tracked.empty?
@@ -285,11 +291,14 @@ module AIWorkflowManager
       ensure_no_symlink_components!(root, [MANIFEST])
       manifest = read_manifest(root)
       ensure_exclude_safe!(root)
-      integration_symlinks = integration_tree_symlinks(root)
+      integration_symlinks = tree_symlinks(root, %w[openspec .agents/skills])
       integration = integration_symlinks.empty? ? integration_files(root) : []
       files = manifest.fetch("files").keys + [MANIFEST, AGENTS] + integration
       files.uniq!
       failed = false
+
+      issue = knowledge_issue(root, check_ignore: true)
+      failed |= report_check(issue.nil?, "local knowledge is private and untracked", issue)
 
       failed |= report_check(
         integration_symlinks.empty?,
@@ -365,6 +374,9 @@ module AIWorkflowManager
       preserved.each { |path| @output.puts "[WARN] preserve modified #{path}" }
       unless external.empty?
         @output.puts "[WARN] preserve external OpenSpec files: #{external.length}; their local exclusions are retained"
+      end
+      if path_entry_exists?(File.join(root, KNOWLEDGE))
+        @output.puts "[WARN] preserve local knowledge in #{KNOWLEDGE}"
       end
       unless apply
         @output.puts "[WARN] dry run only; use --apply to remove checksum-matching files"
@@ -485,8 +497,33 @@ module AIWorkflowManager
         .map { |path| path.delete_prefix("#{root}/") }.sort
     end
 
-    def integration_tree_symlinks(root)
-      pending = %w[openspec .agents/skills]
+    # 安装和更新必须先检查本机知识边界，不能改动已跟踪内容或沿链接访问外部数据。
+    def ensure_knowledge_safe!(root)
+      issue = knowledge_issue(root)
+      raise Error, issue if issue
+    end
+
+    # 用 Git 索引覆盖工作树中已删除的路径；审计时再检查现有和未来条目的忽略状态。
+    def knowledge_issue(root, check_ignore: false)
+      links = tree_symlinks(root, [KNOWLEDGE])
+      return "symlink in local knowledge: #{links.join(', ')}" unless links.empty?
+      directory = File.join(root, KNOWLEDGE)
+      return "#{KNOWLEDGE} must be a directory" if File.exist?(directory) && !File.directory?(directory)
+
+      tracked = git_nul(root, "ls-files", "-z", "--", KNOWLEDGE)
+      return "tracked local knowledge: #{tracked.join(', ')}" unless tracked.empty?
+      return unless check_ignore
+
+      visible = git_nul(root, "ls-files", "--others", "--exclude-standard", "-z", "--", KNOWLEDGE)
+      ["", "KB-000000000000.md", ".history.json"].each do |file|
+        path = File.join(KNOWLEDGE, file)
+        visible << path unless git_success?(root, "check-ignore", "--no-index", "-q", "--", path)
+      end
+      "unignored local knowledge: #{visible.join(', ')}" unless visible.empty?
+    end
+
+    # 只遍历真实目录，查找不归安装清单管理的外部数据树中的符号链接。
+    def tree_symlinks(root, pending)
       found = []
       until pending.empty?
         relative = pending.pop
@@ -504,7 +541,7 @@ module AIWorkflowManager
       end
       found.sort
     rescue Errno::EACCES => e
-      raise Error, "Cannot inspect OpenSpec integration tree: #{e.message}"
+      raise Error, "Cannot inspect local integration tree: #{e.message}"
     end
 
     # 通过 Git 解析私有元数据位置，同时支持普通仓库和 linked worktree。

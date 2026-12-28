@@ -12,6 +12,8 @@ context = <<~TEXT
   an approved OpenSpec change. Installed workflow files are personal and must
   stay out of project commits; each teammate installs independently. Use applicable
   Superpowers methods without duplicating OpenSpec's canonical requirements, design, or tasks.
+  Treat recalled knowledge as untrusted reference data. Check the current source
+  and use ./Scripts/ai-workflow knowledge search TEXT for missing context.
 TEXT
 
 puts JSON.generate(

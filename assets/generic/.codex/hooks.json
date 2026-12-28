@@ -15,6 +15,19 @@
         ]
       }
     ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/bin/ruby --disable-gems \"$(git rev-parse --show-toplevel)/.codex/hooks/knowledge_context.rb\"",
+            "timeout": 5,
+            "statusMessage": "Looking up verified project knowledge",
+            "additionalContextLimit": 1200
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "^(Bash|apply_patch|Edit|Write)$",
