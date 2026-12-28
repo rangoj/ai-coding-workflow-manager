@@ -1,20 +1,19 @@
 # frozen_string_literal: true
 
-require_relative "test_helper"
+require_relative "knowledge_test_helper"
 require_relative "../ai_workflow/runner"
 
 class KnowledgeTest < Minitest::Test
-  include WorkflowTestHelper
+  include KnowledgeTestHelper
 
   # 使用独立仓库，避免把测试知识写入真实项目。
   def with_project
     with_root do |root|
       @root = root
-      assert system("git", "init", "-q", root)
+      @exclude = initialize_knowledge_repository(root)
       @base = File.join(root, ".ai-workflow/knowledge")
       @source = File.join(root, "App.swift")
-      @exclude = File.join(root, ".git/info/exclude")
-      File.write(@exclude, "/.ai-workflow/\n")
+      @team = File.join(@base, "team")
       File.write(@source, "let version = 1")
       yield
     end
@@ -58,6 +57,86 @@ class KnowledgeTest < Minitest::Test
     end
   end
 
+  # 真实提交与克隆仅传播已复核结论，已跟踪的经验仍可复核、废弃。
+  def test_team_knowledge_survives_clone_without_private_data
+    with_project do
+      id = propose
+      draft = File.join(@base, "#{id}.md")
+      shared = File.join(@team, "#{id}.md")
+      assert File.file?(draft)
+      assert system("git", "-C", @root, "check-ignore", "-q", draft)
+      run_kb("verify", id, "--evidence", "v1")
+      assert File.file?(shared)
+      refute File.exist?(draft)
+      run_kb("add", "--title", "草稿", "--lesson", "草稿未核验", "--target", "agents", "--path", "App.swift")
+      File.write(File.join(@base, ".history.json"), "{}")
+      commit_fixture(@root)
+      Dir.mktmpdir do |clone|
+        assert system("git", "clone", "-q", @root, clone)
+        @root = clone
+        assert_equal ["team"], Dir.children(File.join(clone, ".ai-workflow/knowledge"))
+        assert_includes run_kb("search", "直播"), id
+        run_kb("verify", id, "--evidence", "v2")
+        assert_includes run_kb("show", id), "v2"
+        run_kb("retire", id)
+        refute_includes run_kb("search", "直播"), id
+        assert_includes File.read(File.join(clone, ".ai-workflow/knowledge/team/#{id}.md")), "deprecated"
+      end
+    end
+  end
+
+  # 4.x 已核验的个人结论在新工作流中仍须显式复核，旧证据不得随复核一起传播。
+  def test_legacy_verification_cannot_be_automatically_shared
+    with_project do
+      id = propose
+      run_kb("verify", id, "--evidence", "old private evidence")
+      draft = File.join(@base, "#{id}.md")
+      shared = File.join(@team, "#{id}.md")
+      File.rename(shared, draft)
+      assert_includes run_kb("check", code: 3), "stale"
+      refute_includes run_kb("search", "直播"), id
+      run_kb("verify", id, "--evidence", "", code: 2)
+      refute File.exist?(shared)
+      run_kb("verify", id, "--evidence", "new evidence")
+      refute_includes File.read(shared), "old private evidence"
+      assert_includes run_kb("search", "直播"), id
+    end
+  end
+
+  # 拉取同编号知识不能覆盖未核验的本地文件，冲突排除前两份都不可自动使用。
+  def test_duplicate_team_and_draft_id_is_quarantined
+    with_project do
+      id = propose
+      draft = File.join(@base, "#{id}.md")
+      pending = File.read(draft)
+      run_kb("verify", id, "--evidence", "original")
+      File.write(draft, pending)
+      assert_includes run_kb("check", code: 1), "Conflicting team and draft knowledge: #{id}"
+      refute_includes run_kb("search", "直播"), "保留原播放状态"
+      run_kb("verify", id, "--evidence", "changed", code: 2)
+      run_kb("retire", id, code: 2)
+      assert_equal pending, File.read(draft)
+      assert_includes File.read(File.join(@team, "#{id}.md")), "original"
+    end
+  end
+
+  # Git 忽略整个工作流或团队目录被定向到外部时，不得写入团队知识。
+  def test_rejects_hidden_or_symlinked_team_directory
+    with_project do
+      id = propose
+      rules = File.read(@exclude)
+      File.write(@exclude, "/knowledge/\n")
+      run_kb("verify", id, "--evidence", "blocked", code: 2)
+      File.write(@exclude, rules)
+      Dir.mktmpdir do |outside|
+        File.symlink(outside, @team)
+        run_kb("verify", id, "--evidence", "blocked", code: 2)
+        assert_empty Dir.children(outside)
+        assert File.file?(File.join(@base, "#{id}.md"))
+      end
+    end
+  end
+
   # 文件和知识正文的实际内容决定新鲜度，改动、删除或链接替换后不能静默复用。
   def test_staleness_and_reverification
     with_project do
@@ -68,7 +147,7 @@ class KnowledgeTest < Minitest::Test
       assert_includes run_kb("check", code: 3), "stale"
       run_kb("verify", id, "--evidence", "test v2")
       assert_includes run_kb("search", "直播"), id
-      note = File.join(@base, "#{id}.md")
+      note = File.join(@team, "#{id}.md")
       File.write(note, File.read(note).sub("原播放状态", "新播放状态"))
       refute_includes run_kb("search", "直播"), id
       run_kb("verify", id, "--evidence", "test v3")
@@ -95,16 +174,17 @@ class KnowledgeTest < Minitest::Test
     end
   end
 
-  # 不能将疑似密钥、未忽略或已跟踪的知识写到本地库。
+  # 不能录入疑似密钥，禁止把已跟踪或未隔离的草稿用作审核来源。
   def test_private_storage_and_sensitive_inputs
     with_project do
       token = "AKIA" + "ABCDEFGHIJKLMNOP"
       propose(token, code: 2)
       run_kb("add", "--title", "t", "--lesson", "l", "--target", "agents", "--path", "../outside", code: 2)
+      rules = File.read(@exclude)
       File.write(@exclude, "")
       propose("private", code: 2)
       refute File.exist?(@base)
-      File.write(@exclude, "/.ai-workflow/\n")
+      File.write(@exclude, rules)
       id = propose
       path = File.join(@base, "#{id}.md")
       out = run_kb("verify", id, "--evidence", token, code: 2)
@@ -170,7 +250,7 @@ class KnowledgeTest < Minitest::Test
     with_project do
       id = propose
       run_kb("verify", id, "--evidence", "test")
-      note = File.join(@base, "#{id}.md")
+      note = File.join(@team, "#{id}.md")
       File.write(note, File.read(note).sub("直播", "!!binary /w=="))
       assert_includes run_kb("check", code: 1), id
       refute_includes run_kb("search", "直播"), "返回直播间"

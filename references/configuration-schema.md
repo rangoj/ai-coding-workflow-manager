@@ -36,7 +36,10 @@ validation:
 ```
 
 Paths are repository-relative. Route patterns are Ruby regular expressions.
-Commands are tokenized with `Shellwords`; they are not evaluated by a shell.
+The Quick route also accepts `.ai-workflow/knowledge/team/KB-<12 lowercase hex digits>.md`
+as documentation. Do not add the entire knowledge directory to `allowed_prefixes`.
+Shared validation commands must be portable and free of secrets. The validator
+uses `Shellwords` to tokenize them and invokes the executable directly.
 Standard commands run for Standard and Spec. Spec commands run only for Spec.
 The target marker identifies OpenSpec-owned generated Skills. The shipped
 configuration lists every required core-profile OpenSpec Skill;

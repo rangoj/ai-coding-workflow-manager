@@ -1,5 +1,5 @@
 {
-  "description": "Personal project AI coding workflow hooks.",
+  "description": "Team AI coding workflow hooks.",
   "hooks": {
     "SessionStart": [
       {
@@ -9,7 +9,7 @@
             "type": "command",
             "command": "/usr/bin/ruby \"$(git rev-parse --show-toplevel)/.codex/hooks/session_start.rb\"",
             "timeout": 5,
-            "statusMessage": "Loading local workflow context",
+            "statusMessage": "Loading team workflow context",
             "additionalContextLimit": 3000
           }
         ]
@@ -22,7 +22,7 @@
             "type": "command",
             "command": "/usr/bin/ruby --disable-gems \"$(git rev-parse --show-toplevel)/.codex/hooks/knowledge_context.rb\"",
             "timeout": 5,
-            "statusMessage": "Looking up verified project knowledge",
+            "statusMessage": "Looking up verified team knowledge",
             "additionalContextLimit": 1200
           }
         ]

@@ -4,7 +4,7 @@ require "optparse"
 require_relative "knowledge"
 
 module AIWorkflow
-  # 本地知识的读写入口，默认检索仅显示当前有效的结论。
+  # 团队知识的读写入口，默认检索仅显示当前有效的结论。
   class KnowledgeCommand
     # 对外提供与工作流相同的退出码约定。
     HELP = <<~TEXT
@@ -12,6 +12,7 @@ module AIWorkflow
         add --title TEXT --lesson TEXT --path FILE ... --target agents|module|skill|check
             [--tag TEXT ...] [--trigger fact|friction|defect]
         verify ID --evidence TEXT [--lesson TEXT] [--target TARGET]
+            Recheck private 4.x notes before verify. Verified notes and evidence are Git-visible.
         search [TEXT] [--path FILE ...]   Current verified matches only (up to 3)
         list | show ID | retire ID
         check                             1 invalid records, 3 stale records
@@ -37,6 +38,7 @@ module AIWorkflow
         opts = parse(args, %w[evidence lesson target])
         expect_count(args, 1)
         print_note(@knowledge.verify(args.first, **{ evidence: nil }.merge(opts)))
+        @output.puts "Review shared note and evidence before commit: #{Knowledge::TEAM}/#{args.first}.md"
       when "retire"
         expect_count(args, 1)
         print_note(@knowledge.retire(args.first))

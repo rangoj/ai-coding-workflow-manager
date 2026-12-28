@@ -11,8 +11,9 @@
 - Maintenance cost or false positives
 - Knowledge ID and disposition
 
-Use the installed CLI to save the conclusion. Supply only sanitized text.
-Reuse a relevant auto-proposal with `verify` after review.
+Use `add` to save a draft. Review every field for private details before
+`verify` writes a team record for Git review. For an automatic proposal,
+supply the confirmed cause and prevention with `--lesson` during verification.
 
 ```sh
 ./Scripts/ai-workflow knowledge add --trigger defect --target module \

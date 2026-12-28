@@ -1,0 +1,6 @@
+# Runtime logs and private drafts stay out of the team repository.
+/logs/
+/knowledge/*
+!/knowledge/team/
+/knowledge/team/*
+!/knowledge/team/KB-*.md

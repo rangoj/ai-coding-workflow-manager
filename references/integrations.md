@@ -19,7 +19,8 @@ Authoritative source: <https://github.com/Fission-AI/OpenSpec>
    ```
 
    Do not use `sudo`, edit shell profiles, or improvise around PATH failures.
-4. From the target Git root, initialize Codex non-interactively:
+4. Inspect the shared OpenSpec files already in the project. For a project
+   without an existing setup, a maintainer initializes Codex once from the Git root.
 
    ```bash
    openspec init --tools codex --profile core --no-copilot-cloud
@@ -32,12 +33,13 @@ Authoritative source: <https://github.com/Fission-AI/OpenSpec>
    `$openspec-apply-change`, not `/opsx:*`. Before archiving, run
    `openspec validate <change>` and retain its result as validation evidence.
 
-Keep local `openspec/`, `.agents/skills/openspec-*`, and OpenSpec's
-`.agents/skills/.openspec-target` ownership marker ignored through the manager's
-`.git/info/exclude` block. Do not commit them. Each team member initializes their
-own OpenSpec installation. If the project already tracks these paths, stop and
-report the conflict rather than modifying or untracking shared artifacts.
-OpenSpec owns these outputs; the manager audits but never edits or removes them.
+Review and version `openspec/`, `.agents/skills/openspec-*/` and OpenSpec's
+`.agents/skills/.openspec-target` ownership marker with the project. Teammates
+install the CLI on their devices and use the files from Git. They can skip
+initialization after cloning a configured repository. Review generated changes
+after upgrades and avoid overwriting existing project customizations.
+OpenSpec owns its outputs. The manager checks their visibility and preserves
+them on removal.
 
 ## Superpowers
 
@@ -59,8 +61,8 @@ the project. Missing discovery is `UNVERIFIED`, not `PASS`.
   verification, and archive.
 - Superpowers: brainstorming, TDD, systematic debugging, review discipline, and
   verification-before-completion.
-- Workflow manager: route selection, local gates, local Git isolation, integration
-  checks, and final evidence status.
+- The workflow manager handles route selection, local checks, Git visibility,
+  team knowledge and final evidence status.
 
 For Spec work, OpenSpec tasks are the canonical plan. Apply Superpowers methods
 to those tasks without generating a second competing plan.

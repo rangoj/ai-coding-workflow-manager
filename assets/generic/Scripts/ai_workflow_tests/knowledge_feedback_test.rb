@@ -1,16 +1,16 @@
 # frozen_string_literal: true
 
-require_relative "test_helper"
+require_relative "knowledge_test_helper"
 require_relative "../ai_workflow/runner"
 
 class KnowledgeFeedbackTest < Minitest::Test
-  include WorkflowTestHelper
+  include KnowledgeTestHelper
 
   # 将知识数据与被检查的源码隔离，验证完整的 Git 变更路径发现过程。
   def with_repository
     with_root do |root|
-      assert system("git", "init", "-q", root)
-      File.open(File.join(root, ".git/info/exclude"), "a") { |file| file.puts "\n/.ai-workflow/" }
+      initialize_knowledge_repository(root)
+      commit_fixture(root)
       yield root, File.join(root, ".ai-workflow/knowledge")
     end
   end

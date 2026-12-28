@@ -19,8 +19,9 @@ the smallest set of manifests, scripts, and module docs needed for configuration
 
 ## Route Guidance
 
-- Quick: documentation-only paths with no runtime, resource, dependency,
-  configuration, or generated behavior.
+- Quick covers configured documentation paths and properly named team knowledge
+  records with no runtime, resource, dependency, configuration, or generated
+  behavior changes.
 - Standard: bounded changes in one ordinary module.
 - Spec: shared infrastructure, public contracts, security, authentication,
   payment, persistence/migration, concurrency, device/hardware, deployment,
@@ -43,21 +44,27 @@ Standard commands provide meaningful coverage for ordinary runtime changes.
 Spec commands are additional broader or sensitive checks; Spec runs both lists.
 An empty command list is not success and is reported as `UNVERIFIED`.
 
-## Local Installation Boundary
+## Git team workflow
 
-Keep installed workflow definitions, local OpenSpec artifacts, and generated
-OpenSpec Codex Skills out of project commits using the manager-owned block in
-`.git/info/exclude`. Do not edit `.gitignore`, global ignore settings, or unrelated
-exclude rules. Do not ignore all of `.codex/` or `.agents/`. Preserve existing
-project-owned instructions and shared configurations; a differing target is a
-conflict. The manager excludes only a generated `AGENTS.md` it owns.
+Install once per project. Keep the adapted workflow, configuration, manifest,
+scoped `.ai-workflow/.gitignore`, project Hooks, reviewer templates, validation
+scripts and tests visible to Git. Share the OpenSpec artifacts and generated
+project Skills with the same repository. Preserve a project-owned `AGENTS.md`.
+Use portable commands and repository-relative paths throughout. Review the
+configuration, executable scripts and Hook definitions before each commit.
 
-Tracked files are not hidden by ignore rules. Installation or migration stops
-and lists tracked workflow files; the user must decide how to remove shared
-workflow files through the repository's normal Git process. Do not run
-`git rm --cached`, stage, or commit automatically. `update` can migrate an
-untracked portable installation by adding local rules.
+Run `update` for an old installation. It removes only the manager's marked
+exclusions from `.git/info/exclude`. Leave unrelated rules, the repository's
+root `.gitignore` and the Git index unchanged. Review files newly visible to Git
+for private data and machine-specific paths. Never force-add ignored paths.
 
-Each teammate installs independently. Audit after installation, adaptation,
-and local Git metadata changes. Uninstall removes only safe managed files and
-retains ignore protection when customized or external files remain.
+Only reviewed knowledge in `.ai-workflow/knowledge/team/KB-*.md` belongs in
+Git. Keep drafts, private 4.x entries, validation logs and failure history
+ignored. Old verified entries need explicit owner review and fresh sanitized
+evidence before sharing. See [knowledge.md](knowledge.md).
+
+Audit after installation, adaptation and migration. Teammates clone or pull
+the shared files, install the external dependencies, review and approve the
+project Hooks in a trusted repository and run `./Scripts/ai-workflow doctor`.
+Uninstall keeps the knowledge and its ignore protection. Review tracked
+deletions before committing any removal.

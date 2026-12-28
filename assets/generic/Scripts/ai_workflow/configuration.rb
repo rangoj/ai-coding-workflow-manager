@@ -22,7 +22,9 @@ module AIWorkflow
       data.fetch("project").fetch("name")
     end
 
+    # 已核验的团队知识按文档处理，限制文件名以免同目录程序绕过检查。
     def quick_path?(path)
+      return true if path.match?(%r{\A\.ai-workflow/knowledge/team/KB-[a-f0-9]{12}\.md\z})
       quick = data.fetch("routes").fetch("quick")
       Array(quick["allowed_paths"]).include?(path) ||
         Array(quick["allowed_prefixes"]).any? { |prefix| path.start_with?(prefix) }

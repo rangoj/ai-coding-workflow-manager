@@ -10,7 +10,7 @@ require_relative "knowledge"
 module AIWorkflow
   class Doctor
     WORKFLOW_FILES = %w[
-      AGENTS.md WORKFLOW.md .ai-workflow/config.yml .ai-workflow/generated-files.yml
+      AGENTS.md WORKFLOW.md .ai-workflow/.gitignore .ai-workflow/config.yml .ai-workflow/generated-files.yml
       .codex/config.toml .codex/hooks.json .codex/hooks/session_start.rb
       .codex/hooks/knowledge_context.rb
       .codex/hooks/protect_generated_files.rb .codex/hooks/stop_reminder.rb
@@ -55,7 +55,7 @@ module AIWorkflow
     def check_paths
       missing_workflow = WORKFLOW_FILES.reject { |path| File.file?(File.join(root, path)) }
       if missing_workflow.empty?
-        @reporter.add("PASS", "workflow-files", "Required local workflow files exist")
+        @reporter.add("PASS", "workflow-files", "Required team workflow files exist")
       else
         @reporter.add("FAIL", "workflow-files", "Missing: #{missing_workflow.join(', ')}")
       end
@@ -209,7 +209,7 @@ module AIWorkflow
       status = stale.zero? && issues.zero? ? "PASS" : "WARN"
       @reporter.add(status, "knowledge", "entries=#{entries.size} proposed=#{proposed} stale=#{stale} invalid=#{issues}")
     rescue Knowledge::Error, SystemCallError
-      @reporter.add("WARN", "knowledge", "Local knowledge unavailable. Check Git isolation and knowledge check")
+      @reporter.add("WARN", "knowledge", "Team knowledge unavailable. Check Git sharing rules and run knowledge check")
     end
 
     # 兼容保留旧版自定义配置的项目，提示尚未启用自动召回的情况。

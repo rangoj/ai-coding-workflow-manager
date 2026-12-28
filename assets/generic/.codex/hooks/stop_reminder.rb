@@ -11,8 +11,9 @@ message = <<~TEXT
   PASS/FAIL/UNVERIFIED evidence, environment, and residual risk. For recurring
   friction, escaped defects or stable facts, review ./Scripts/ai-workflow knowledge
   list and use knowledge add for new lessons. Use knowledge verify only after
-  checking evidence against the current project. This Hook is
-  only a reminder and ran no checks.
+  checking the evidence and removing private details from all fields. Verified
+  records are visible to Git. Never share old private records without explicit
+  owner review. This Hook is only a reminder and ran no checks.
 TEXT
 
 puts JSON.generate(continue: true, systemMessage: message.strip)

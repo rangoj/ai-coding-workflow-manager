@@ -1,8 +1,8 @@
-# Local AI Coding Workflow
+# Team AI Coding Workflow
 
-This personal execution contract supplements the repository's `AGENTS.md`.
-Installed workflow files are excluded locally through `.git/info/exclude` and
-must not be added to project commits. Each team member installs independently.
+This shared workflow supplements the repository's `AGENTS.md`. Review changes to
+these instructions, scripts, project Hooks and knowledge through the team's
+normal Git process.
 
 ## Start Every Task
 
@@ -14,16 +14,17 @@ Before editing, state:
 4. `Validation Harness`: the fastest repeatable check, prerequisites, and
    observable pass/fail signals.
 
-Run `./Scripts/ai-workflow doctor` after installation or environment changes.
+Run `./Scripts/ai-workflow doctor` after cloning, updating or changing the environment.
 Run `./Scripts/ai-workflow validate --route <route>` on the final working tree.
 Validation never installs dependencies, formats code, regenerates files,
 stages changes, or restores work.
 
 ## Routes
 
-Quick is limited to configured documentation paths. It becomes invalid when
-runtime behavior, resources, configuration, scripts, dependencies, or project
-structure change.
+Quick covers configured documentation paths and team knowledge files named
+`.ai-workflow/knowledge/team/KB-<12 lowercase hex digits>.md`. It becomes
+invalid when runtime behavior, resources, configuration, scripts, dependencies,
+or project structure change.
 
 Standard covers bounded ordinary behavior in one module. It requires relevant
 context, a focused harness, configured Standard commands, and a read-only
@@ -54,9 +55,9 @@ minimum computed from changed paths.
 
 ## Knowledge loop
 
-Use the local knowledge base at the start and close of work. It keeps lessons
-specific to this checkout. Requirements and decisions remain in their original
-OpenSpec change or project docs.
+Consult the team knowledge base when starting and closing a task. Verified
+records live in `.ai-workflow/knowledge/team/KB-*.md`. Keep requirements and
+decisions in their original OpenSpec change or project documents.
 
 1. Before editing, check any references returned by the approved
    `UserPromptSubmit` hook. If the hook is unavailable or you learn a new
@@ -75,9 +76,12 @@ OpenSpec change or project docs.
 4. Once confirmed by inspection, a reproducible test or a documented decision,
    run `knowledge verify ID --evidence "specific sanitized evidence"`.
    Include `--lesson "reviewed cause and action"` for an automatic candidate.
-   A CLI acknowledgement records the review. It cannot judge the truth of a claim.
-   Leave uncertain claims proposed. Recheck stale entries before verifying
-   again. Use `knowledge retire ID` for superseded guidance.
+   Verification writes a Git-visible team record, including its evidence.
+   Check every field for private information first. The CLI records the review
+   and cannot judge the truth of a claim. Leave uncertain claims proposed.
+   Recheck stale entries before verifying again. Use `knowledge retire ID` for
+   superseded guidance. Never promote a private 4.x record without the owner's
+   explicit review and agreement to share its contents.
 5. Report any knowledge IDs used, captured or rechecked with the final evidence.
    The validator can propose a review after repeated failures. It never verifies
    its own proposals. Knowledge warnings do not change the project verdict.
@@ -90,9 +94,8 @@ OpenSpec change or project docs.
 | Deterministic regression or invariant | `check` · test, Hook or validator |
 
 These targets are recommendations. Never overwrite project instructions,
-publish notes, or install new checks automatically. Keep personal records under
-`.ai-workflow/knowledge/` out of commits. Use `./Scripts/ai-workflow knowledge --help`
-for all commands.
+publish notes, or install new checks automatically. Use
+`./Scripts/ai-workflow knowledge --help` for all commands.
 
 ## Engineering Guardrails
 
@@ -209,12 +212,19 @@ stale output.
 
 ## Repository Boundary
 
-This workflow has no CI gate or Git Hook. Enforcement applies only in trusted
-Codex project Hooks and explicit local validation. Keep installed `WORKFLOW.md`,
-`.ai-workflow/`, owned `.codex` files, `Scripts/ai-workflow*`, local `openspec/`,
-and generated OpenSpec Codex Skills out of project commits through the manager's
-`.git/info/exclude` block. A generated `AGENTS.md` is also excluded; an existing
-project-owned `AGENTS.md` is preserved. Do not modify the team's `.gitignore`,
-ignore unrelated files, or automatically untrack files already in Git.
-Each teammate installs this Skill, external CLIs, plugins, and project workflow
-independently. Cloning the project does not install this personal workflow.
+Keep the following files under team version control after review.
+
+- Project instructions, `WORKFLOW.md`, `Scripts/ai-workflow`, `Scripts/ai_workflow*`,
+  and project-owned Codex settings, Hooks and reviewer definitions.
+- `.ai-workflow/` configuration, allowlists, templates, install manifest, scoped
+  `.gitignore` and reviewed `knowledge/team/KB-*.md` records.
+- `openspec/`, `.agents/skills/openspec-*/` and `.agents/skills/.openspec-target`.
+
+Keep logs, knowledge history, drafts and legacy private knowledge out of
+commits. Never stage, commit, push or change the index automatically. Review
+the diff for credentials and machine-specific details before sharing.
+
+Each teammate installs the external tools, checks the project scripts and
+commands, trusts the repository and approves the project Hooks on their own
+device. Run `./Scripts/ai-workflow doctor` to check prerequisites. The workflow
+does not install CI gates or Git Hooks.

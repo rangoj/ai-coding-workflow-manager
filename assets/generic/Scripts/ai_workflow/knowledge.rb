@@ -24,7 +24,7 @@ module AIWorkflow
       }
       note["id"] = identifier(note)
       validate!(note)
-      exclusive do
+      exclusive(note["id"]) do
         path = note_path(note["id"])
         if File.exist?(path) || File.symlink?(path)
           old = with_freshness(validate!(read_note(note["id"])))
@@ -38,7 +38,7 @@ module AIWorkflow
 
     # 只有核对证据后才能提升或重新验证。自动发现的现象还需明确写出经验。
     def verify(id, evidence:, lesson: nil, target: nil)
-      exclusive do
+      exclusive(id) do
         note = read_note(id)
         validate!(note)
         raise Error, "Deprecated knowledge cannot be verified" if note["status"] == "deprecated"
@@ -53,13 +53,13 @@ module AIWorkflow
         note["sources"] = note["paths"].map { |path| fingerprint(path) }
         note["digest"] = digest(note)
         validate!(note)
-        write_note(note)
+        write_note(note, publish: true)
       end
     end
 
     # 保留废弃记录，避免重复失败再次生成同一条建议。
     def retire(id)
-      exclusive do
+      exclusive(id) do
         note = read_note(id)
         validate!(note)
         note["status"] = "deprecated"
@@ -164,7 +164,8 @@ module AIWorkflow
 
     # 缺失、改动或变为链接均视为失效，不阻塞其他条目。
     def current?(note)
-      digest(note) == note["digest"] && note["paths"].zip(note["sources"]).all? { |path, sha| fingerprint(path) == sha }
+      return false unless shared?(note["id"]) && digest(note) == note["digest"]
+      note["paths"].zip(note["sources"]).all? { |path, sha| fingerprint(path) == sha }
     rescue Error, SystemCallError
       false
     end

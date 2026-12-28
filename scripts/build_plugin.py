@@ -15,7 +15,7 @@ def ignore_local_data(directory, names):
     """排除机器缓存与运行时知识，防止用户的项目经验随模板发布。"""
     excluded = shutil.ignore_patterns(".DS_Store", "__pycache__")(directory, names)
     if Path(directory).name == ".ai-workflow":
-        excluded.add("knowledge")
+        excluded.update({"knowledge", "logs", "install-manifest.yml"})
     return excluded
 
 

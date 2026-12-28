@@ -1,4 +1,4 @@
 interface:
   display_name: "AI Coding Workflow Manager"
-  short_description: "Install personal Git-ignored workflows with OpenSpec"
-  default_prompt: "Use $ai-coding-workflow-manager to install a local-only AI Coding workflow in the current Git project."
+  short_description: "Manage a team coding workflow in Git with OpenSpec"
+  default_prompt: "Use $ai-coding-workflow-manager to set up the shared AI coding workflow in this Git project or audit its existing installation."

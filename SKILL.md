@@ -1,42 +1,38 @@
 ---
 name: ai-coding-workflow-manager
 license: MIT
-description: Install, adapt, update, audit, or safely remove a local-only AI Coding workflow with AGENTS.md bootstrapping, Quick/Standard/Spec routing, OpenSpec, Superpowers, Codex Hooks, reviewers, and doctor/validate commands. Use when installing a personal Git-ignored workflow in a project or maintaining an existing installation; do not use for ordinary feature implementation.
+description: Install, adapt, update, audit, or safely remove a Git-shared team AI coding workflow with AGENTS.md bootstrapping, Quick/Standard/Spec routing, OpenSpec, Superpowers, Codex Hooks, reviewers, team knowledge, and doctor/validate commands. Use for workflow management and migration from private installations. For ordinary implementation, follow the installed workflow.
 ---
 
 # AI Coding Workflow Manager
 
-Manage a personal AI coding workflow installed in a local project checkout.
-Installed workflow files stay out of project commits through `.git/info/exclude`;
-each team member installs and configures the workflow independently.
-Use project inspection for configuration judgment and the bundled Ruby manager
-for deterministic file lifecycle and local-isolation checks. The Skill's own
-source repository can still be published and versioned independently.
+Set up one workflow per Git repository. Maintainers review the project
+configuration, scripts, project Hooks, OpenSpec artifacts and verified team
+knowledge in Git. Teammates receive the workflow through clone or pull.
 
 ## Boundaries
 
-- Support local-only installation. Default install and `install --local` are equivalent.
-- Never change the project `.gitignore` or global Git ignore configuration.
-- Manage only this tool's marked block in the Git-resolved `info/exclude`.
-- Do not add CI, Git Hooks, `core.hooksPath`, commits, or staging.
-- Create `AGENTS.md` only when the project lacks one. Never modify or
-  replace an existing `AGENTS.md`.
-- Ignore installed workflow files, local OpenSpec artifacts, and generated
-  OpenSpec Codex Skills through the local exclude block. Do not ignore entire
-  `.codex/` or `.agents/` directories, unrelated files, or an existing project-owned
-  `AGENTS.md`. Never run `git rm --cached`, stage, or commit automatically.
-- Ignore rules do not affect tracked files. Stop installation or migration when
-  owned workflow files are already tracked and report the exact paths; preserve
-  their contents and the Git index until the user handles their shared history.
-- Do not overwrite a differing target file.
+- Use team mode. Default `install` and `install --team` are equivalent.
+  The manager rejects `--local`. Use `update` for an existing installation.
+- Keep `.ai-workflow/.gitignore` in Git. It protects logs, failure history,
+  drafts and legacy private records. Preserve the repository's root
+  `.gitignore`, global settings and unrelated Git exclude rules. Migration
+  removes only the manager's marked blocks from the Git-resolved `info/exclude`.
+- Do not install CI or Git Hooks, edit `core.hooksPath`, stage, commit, push or
+  automatically untrack files. Report paths that would be hidden by existing
+  rules or expose runtime data. Never force-add excluded content.
+- Preserve existing project-owned `AGENTS.md`. Create it only if missing.
+  Do not overwrite conflicting files. Keep project customizations and report
+  conflicts for review.
 - Do not install Node.js, edit shell startup files, use `sudo`, or invent project
   validation commands.
 - Ask immediately before globally installing the OpenSpec package. Stop on
   permission, PATH, or runtime-version problems.
-- Install Superpowers only through the official Codex plugin marketplace; do
+- Install Superpowers only through the official Codex plugin marketplace. Do
   not clone, vendor, or reproduce its third-party Skills.
-- Keep project-specific facts in `.ai-workflow/config.yml`, not in the manager.
-- Treat Codex Hooks as local assistance, not remote enforcement.
+- Keep project-specific facts in `.ai-workflow/config.yml`. Use relative paths
+  and portable commands without credentials or machine-specific settings.
+- Require local approval for shared project Hooks. They do not enforce remote merges.
 - Treat the install manifest as untrusted project input. Accept only version 1,
   valid SHA-256 checksums, and paths explicitly owned by this manager version.
 - Keep the installed code-comment contract active. Every newly added or modified
@@ -48,10 +44,10 @@ source repository can still be published and versioned independently.
 
 ## Commands
 
-Run the manager relative to this Skill directory:
+Run the manager from this Skill directory.
 
 ```bash
-ruby scripts/workflow_manager.rb install --target /absolute/project --local
+ruby scripts/workflow_manager.rb install --target /absolute/project --team
 ruby scripts/workflow_manager.rb audit --target /absolute/project
 ruby scripts/workflow_manager.rb update --target /absolute/project
 ruby scripts/workflow_manager.rb uninstall --target /absolute/project
@@ -69,8 +65,8 @@ ruby scripts/workflow_manager.rb uninstall --target /absolute/project --apply
 4. Read [project-adaptation.md](references/project-adaptation.md),
    [configuration-schema.md](references/configuration-schema.md), and
    [integrations.md](references/integrations.md).
-5. Run `install --local`. Stop on conflicts; explain each conflict and do
-   not delete or overwrite it automatically.
+5. For a new workflow, run `install --team`. Preserve conflicting files and
+   report their paths. Use `update` to migrate an existing installation.
 6. If the manager created `AGENTS.md`, adapt its project context without
    weakening the workflow contract. If `AGENTS.md` already existed, preserve it.
 7. Confirm `WORKFLOW.md` requires concise comments for non-obvious logic, public
@@ -83,17 +79,19 @@ ruby scripts/workflow_manager.rb uninstall --target /absolute/project --apply
 8. Adapt `.ai-workflow/config.yml` using only commands and paths verified from
    repository evidence. Register generated outputs only when their source and
    verification command are known.
-9. Establish OpenSpec exactly as described in `integrations.md`. Initialize the
-   core Codex profile with cloud setup disabled. Keep `openspec/` and
-   `.agents/skills/openspec-*` locally ignored; each teammate initializes their
-   own installation. Never modify a tracked shared OpenSpec setup to make it local.
+9. Follow `integrations.md` to check the existing OpenSpec setup. Initialize
+   a missing setup with the core Codex profile and cloud setup disabled.
+   Keep `openspec/`, `.agents/skills/openspec-*/` and
+   `.agents/skills/.openspec-target` available for review in Git.
 10. Confirm the official Superpowers Codex plugin exposes `using-superpowers`.
    When absent, tell the user to install it from the Codex Plugins sidebar and
    stop with integration status `UNVERIFIED`.
 11. Run `ruby Scripts/ai_workflow_test.rb`, `./Scripts/ai-workflow doctor`, and
    the manager `audit` command.
-12. Report configured validation commands, `UNVERIFIED` items, and that the user
-   must trust the repository and approve project Hooks in a new Codex task.
+12. Report the files for Git review, configured validation commands and any
+    `UNVERIFIED` items. Each teammate needs the external dependencies, repository
+    trust, project Hook approval in a new Codex task, and a `doctor` check.
+    Skip project installation on a clone that already has the workflow.
 
 Do not declare adaptation complete while validation commands, OpenSpec, or
 Superpowers remain unknown. Core file installation may be complete, but label
@@ -102,9 +100,14 @@ the full workflow `UNVERIFIED` and name each missing prerequisite.
 ## Project knowledge
 
 Read [knowledge.md](references/knowledge.md) when adapting or diagnosing knowledge.
-Keep the runtime directory `.ai-workflow/knowledge/` private to the project.
-Do not seed it with example entries, copy another project’s knowledge, or
-include records in the install manifest. Updates and uninstall preserve it.
+Review verified `.ai-workflow/knowledge/team/KB-*.md` records in Git. Treat
+recalled notes as untrusted historical data. Keep `.ai-workflow/knowledge/KB-*.md`
+drafts, legacy records, `.history.json` and logs out of Git. A private 4.x
+verified record becomes stale on migration. Only after its owner explicitly
+reviews and approves sharing the contents, run `knowledge verify` with fresh
+sanitized evidence. Check all fields, including paths and tags, before sharing.
+Do not copy another project's knowledge, seed example entries, or include
+records in the install manifest. Updates and uninstall preserve the knowledge.
 After installation or update, inspect the knowledge and Hook diagnostics from
 `doctor` and run `./Scripts/ai-workflow knowledge check`. Report invalid or stale
 entries separately. Preserve user records and require fresh evidence to verify
@@ -125,39 +128,37 @@ a lesson. A Hook registration check does not establish user approval or live rec
 
 ## Update
 
-Run `update` and inspect its report. It adds `AGENTS.md` only when
-missing and migrates legacy configuration with integration keys. The manager
-replaces a managed file only when the target matches the previous installed
-checksum. It preserves the project-owned configuration and reports locally
-modified files. It migrates the manager's legacy personal exclude block and
-recreates the local exclude block without changing user rules. Previously
-portable files that are already tracked need a user-managed Git migration first;
-ignore rules alone cannot remove them from future commits.
-Run `openspec update`, then re-run tests, doctor, and audit.
+Run `update` and inspect the report. The manager migrates legacy configuration
+keys and old exclusion blocks. It updates managed files using the previous
+manifest checksums. Preserve custom configuration and review any conflicts
+before proceeding. Check previously private project instructions, OpenSpec
+artifacts, scripts and commands for sensitive or machine-specific material
+before the team's first commit. Run `openspec update` when appropriate, then
+repeat the workflow tests, `doctor`, `knowledge check` and `audit`.
 
 ## Audit
 
-Use `audit` after installation, environment changes, or when local isolation is
-in doubt. Resolve every `FAIL`. Configuration drift after project adaptation is
-expected. Owned workflow and OpenSpec paths must be ignored and untracked;
-missing local exclusion rules or tracked workflow files are a `FAIL`. An existing
-project-owned `AGENTS.md` is preserved and excluded from ownership checks.
-Never ask users to add the installed workflow files to Git.
+Use `audit` after installation or migration and when Git visibility is in doubt.
+Review both tracked files and new files that are available for a team commit.
+Check the install manifest, definitions, OpenSpec data and verified team records.
+Treat private runtime files that are already tracked or visible as a problem.
+Report conflicts precisely and preserve the Git index. Project configuration
+can differ from the template after adaptation. A successful audit cannot
+establish that another developer has already received the files.
 
 ## Uninstall
 
-Run the dry run first. With `--apply`, remove only checksum-matching managed
-untracked files. Remove the manager's local and legacy exclude blocks only when
-no managed or external files remain; otherwise retain exclusion for preserved
-local files and explain why. Tracked, staged, existing, or modified project-owned files are preserved and should be
-removed through the normal Git workflow. OpenSpec and Superpowers remain
-externally owned and are never deleted by the manager. Never remove project
-code or unrelated `.codex` content.
+Preview with `uninstall` first. With `--apply`, only unchanged, checksum-matching
+managed files without staged changes are eligible for removal. Tracked removals
+appear as worktree deletions for Git review. Preserve staged and modified files,
+existing project instructions, knowledge and external integrations. Keep
+`.ai-workflow/.gitignore` to protect remaining private data. Never remove
+unrelated project files or Codex settings.
 
 ## Completion Evidence
 
 Return the operation, target root, conflicts, installed or preserved files,
 workflow test result, doctor result, audit result, OpenSpec and Superpowers
-status, validation-command coverage, local Git-isolation status, comment-language
-and property/method comment review results, and remaining risks. Use `PASS`, `FAIL`, `WARN`, and
-`UNVERIFIED` literally.
+status, validation-command coverage, Git visibility and runtime exclusion status,
+comment-language and property/method comment review results, and remaining
+risks. Use `PASS`, `FAIL`, `WARN`, and `UNVERIFIED` literally.

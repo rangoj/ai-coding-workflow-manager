@@ -2,11 +2,11 @@
 
 require "json"
 require "open3"
-require_relative "test_helper"
+require_relative "knowledge_test_helper"
 require_relative "../ai_workflow/knowledge_search"
 
 class KnowledgeSearchTest < Minitest::Test
-  include WorkflowTestHelper
+  include KnowledgeTestHelper
 
   # 构造不同字段命中同一关键词的条目，避免依赖知识库的存储格式。
   def record(id, title: "诊断", lesson: "查看日志", tags: [], paths: [])
@@ -78,8 +78,7 @@ class KnowledgeSearchTest < Minitest::Test
 
   # 只复制模板程序，知识数据始终在测试专用仓库内创建。
   def install_fixture(root)
-    assert system("git", "init", "-q", root)
-    File.open(File.join(root, ".git/info/exclude"), "a") { |io| io.puts "\n/.ai-workflow/" }
+    initialize_knowledge_repository(root)
     template = File.expand_path("../..", __dir__)
     %w[Scripts/ai-workflow .codex/hooks/knowledge_context.rb].concat(
       Dir.chdir(template) { Dir.glob("Scripts/ai_workflow/*.rb") }

@@ -15,6 +15,17 @@ class ConfigurationTest < Minitest::Test
     end
   end
 
+  # 仅团队知识 Markdown 可作为轻量变更，脚本和业务代码仍需正常分级。
+  def test_team_knowledge_docs_do_not_downgrade_code
+    with_root do |root|
+      config = AIWorkflow::Configuration.new(root)
+      note = ".ai-workflow/knowledge/team/KB-0123456789ab.md"
+      assert_equal "quick", config.minimum_route([note])
+      assert_equal "standard", config.minimum_route([".ai-workflow/knowledge/team/runner.rb"])
+      assert_equal "spec", config.minimum_route([note, "App/Auth.swift"])
+    end
+  end
+
   def test_spec_runs_standard_and_spec_commands
     with_root do |root|
       config = AIWorkflow::Configuration.new(root)
